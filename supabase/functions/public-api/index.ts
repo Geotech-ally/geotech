@@ -35,7 +35,7 @@ const TRUSTED_IP_CONFIG = readTrustedClientIpConfigFromEnv({
 const CORS_CONFIG = readCorsConfigFromEnv({
   PUBLIC_API_ALLOWED_ORIGINS: Deno.env.get('PUBLIC_API_ALLOWED_ORIGINS') ?? undefined,
   PUBLIC_API_ALLOW_LOCALHOST_DEV: Deno.env.get('PUBLIC_API_ALLOW_LOCALHOST_DEV') ?? undefined,
-  PUBLIC_API_ENV: Deno.env.get('PUBLIC_API_ENV') ?? Deno.env.get('DENO_DEPLOYMENT_ID') ? 'production' : undefined,
+  PUBLIC_API_ENV: Deno.env.get('PUBLIC_API_ENV') ?? (Deno.env.get('DENO_DEPLOYMENT_ID') ? 'production' : undefined),
   PUBLIC_API_CORS_DENY_MODE: Deno.env.get('PUBLIC_API_CORS_DENY_MODE') ?? undefined,
   PUBLIC_API_ALLOW_NULL_ORIGIN: Deno.env.get('PUBLIC_API_ALLOW_NULL_ORIGIN') ?? undefined,
 })
@@ -133,8 +133,20 @@ Deno.serve(async (req) => {
   try {
     if (req.method !== 'POST') return fail('method_not_allowed', 'Use POST to submit this request.', 405, headers)
 
+    const contentType = (req.headers.get('content-type') || '').toLowerCase()
+    if (!contentType.includes('application/json')) {
+      return fail('invalid_request', 'Content-Type must be application/json.', 415, headers)
+    }
+    const contentLength = Number(req.headers.get('content-length') || '0')
+    if (!Number.isFinite(contentLength) || contentLength > 1024 * 1024) {
+      return fail('payload_too_large', 'Request body is too large.', 413, headers)
+    }
     let raw: unknown
-    try { raw = await req.json() } catch { return fail('invalid_request', 'The request body must be valid JSON.', 400, headers) }
+    try {
+      const text = await req.text()
+      if (text.length > 1024 * 1024) return fail('payload_too_large', 'Request body is too large.', 413, headers)
+      raw = JSON.parse(text)
+    } catch { return fail('invalid_request', 'The request body must be valid JSON.', 400, headers) }
     const parsed = requestSchema.safeParse(raw)
     if (!parsed.success) {
       log('info', 'request_invalid', { action: typeof (raw as any)?.action === 'string' ? (raw as any).action : 'unknown' })
