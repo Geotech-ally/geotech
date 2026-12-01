@@ -1,0 +1,15 @@
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Build output
+dist
+build
+
+# Dependencies
+node_modules
+
+# Caches / generated
+*.tsbuildinfo
+.vite

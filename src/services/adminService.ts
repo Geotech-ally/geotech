@@ -196,12 +196,14 @@ export const adminService = {
     } catch { /* fall back to base shape */ }
     return { ...base, status: 'open' as const, subject }
   },
-  async conversationSummaries(filter: { status?: 'open' | 'closed'; unreadOnly?: boolean } = {}): Promise<ConversationSummary[]> {
+  async conversationSummaries(filter: { status?: 'open' | 'closed'; unreadOnly?: boolean; page?: number; pageSize?: number } = {}): Promise<ConversationSummary[]> {
+    const pageSize = Math.min(Math.max(filter.pageSize ?? 100, 1), 200)
+    const page = Math.max(filter.page ?? 1, 1)
     const { data, error } = await supabase.rpc('admin_list_conversations', {
       p_status: filter.status ?? null,
       p_unread_only: filter.unreadOnly === true,
-      p_limit: 100,
-      p_offset: 0,
+      p_limit: pageSize,
+      p_offset: (page - 1) * pageSize,
     })
     if (error) throw error
     return (data ?? []) as ConversationSummary[]
