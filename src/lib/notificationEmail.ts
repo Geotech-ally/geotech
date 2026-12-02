@@ -46,9 +46,14 @@ export type { DeliveryRecord, NotificationConfig, NotificationEventType, Notific
 
 export type ProviderSendResult = { ok: true; provider: string; id: string | null } | { ok: false; provider: string; status: number | null; transient: boolean; error: string }
 
+export type ProviderSendRequest = Pick<NotificationRequest, 'recipient' | 'subject' | 'html' | 'text'> & {
+  /** Stable key so the provider can dedupe retries of the same delivery. */
+  idempotencyKey?: string
+}
+
 export type EmailProvider = {
   name: string
-  send: (req: Pick<NotificationRequest, 'recipient' | 'subject' | 'html' | 'text'>, config: NotificationConfig) => Promise<ProviderSendResult>
+  send: (req: ProviderSendRequest, config: NotificationConfig) => Promise<ProviderSendResult>
 }
 
 export function createResendProvider(fetchFn: typeof fetch = fetch): EmailProvider {
@@ -58,13 +63,19 @@ export function createResendProvider(fetchFn: typeof fetch = fetch): EmailProvid
       if (!config.providerApiKey || !config.fromAddress) {
         return { ok: false, provider: 'resend', status: null, transient: false, error: 'Email provider is not configured.' }
       }
+      const headers: Record<string, string> = {
+        Authorization: `Bearer ${config.providerApiKey}`,
+        'Content-Type': 'application/json',
+      }
+      // Resend honours Idempotency-Key to suppress duplicate sends on retry.
+      if (req.idempotencyKey) headers['Idempotency-Key'] = req.idempotencyKey
+      const controller = new AbortController()
+      const timeout = setTimeout(() => controller.abort(new Error('Provider request timed out.')), 20_000)
       try {
         const res = await fetchFn('https://api.resend.com/emails', {
           method: 'POST',
-          headers: {
-            Authorization: `Bearer ${config.providerApiKey}`,
-            'Content-Type': 'application/json',
-          },
+          headers,
+          signal: controller.signal,
           body: JSON.stringify({
             from: config.fromAddress,
             to: [req.recipient],
@@ -81,6 +92,8 @@ export function createResendProvider(fetchFn: typeof fetch = fetch): EmailProvid
         return { ok: true, provider: 'resend', id: typeof body?.id === 'string' ? body.id : null }
       } catch (err) {
         return { ok: false, provider: 'resend', status: null, transient: isTransientDeliveryError(null, err), error: err instanceof Error ? err.message : 'Network error' }
+      } finally {
+        clearTimeout(timeout)
       }
     },
   }

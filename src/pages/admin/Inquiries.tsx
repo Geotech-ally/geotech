@@ -3,7 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import Thread from './Thread'
 import { adminService, PRIORITIES, STATUSES, type Inquiry, type InquiriesQuery } from '../../services/adminService'
 
-const f = 'rounded border border-line bg-surface px-2 py-1'
+const f = 'field-sm'
 const PAGE_SIZE = 20
 
 export default function Inquiries() {
@@ -99,7 +99,7 @@ export default function Inquiries() {
         </div>
 
         {q.isError && (
-          <div role="alert" className="mt-4 rounded border border-red-200 bg-red-50 p-3 text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
+          <div role="alert" className="mt-4 rounded border border-red-200 bg-red-50 p-3 text-danger dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
             <p>{q.error instanceof Error ? q.error.message : 'Could not load inquiries.'}</p>
             <button className="mt-2 cursor-pointer underline" onClick={() => q.refetch()}>Try again</button>
           </div>
@@ -111,16 +111,16 @@ export default function Inquiries() {
 
         {q.isFetching && !q.isPending && <p role="status" className="mt-2 text-sm text-muted">Refreshing…</p>}
 
-        <ul className="mt-3 divide-y divide-line rounded border border-line bg-surface">
+        <ul className="card mt-3 divide-y divide-line overflow-hidden">
           {rows.map((i) => (
             <li key={i.id}>
               <button
                 onClick={() => setSel(i.id)}
                 aria-current={i.id === sel}
-                className={`w-full cursor-pointer p-3 text-left ${i.id === sel ? 'bg-band' : ''}`}
+                className={`w-full cursor-pointer border-l-4 p-3 text-left transition-colors hover:bg-band ${i.id === sel ? 'border-accent bg-accent-soft' : 'border-transparent'}`}
               >
                 <span className="font-semibold">{i.name}</span>{' '}
-                <span className="text-sm text-muted">{i.status} · {i.priority}</span><br />
+                <span className="badge ml-1 capitalize">{i.status}</span> <span className="text-sm text-muted">· {i.priority}</span><br />
                 <span className="text-sm text-muted">{new Date(i.created_at).toLocaleDateString()} · {i.email}</span>
               </button>
             </li>
@@ -148,7 +148,7 @@ export default function Inquiries() {
 
       <div>
         {cur ? (
-          <article className="rounded border border-line bg-surface p-5">
+          <article className="card p-5">
             <h2 className="text-2xl font-bold">{cur.name}</h2>
             <p className="text-muted">{cur.company_name || '—'} · {cur.email}{cur.phone && ` · ${cur.phone}`}</p>
             <p className="mt-3 whitespace-pre-wrap">{cur.project_description}</p>
@@ -167,7 +167,7 @@ export default function Inquiries() {
                 </select>
               </label>
             </div>
-            {upd.isError && <p role="alert" className="mt-2 text-sm text-red-600">Update failed. Please try again.</p>}
+            {upd.isError && <p role="alert" className="mt-2 text-sm text-danger">Update failed. Please try again.</p>}
 
             <label className="mt-4 block">Private notes
               <textarea

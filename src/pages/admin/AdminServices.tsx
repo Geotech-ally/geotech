@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { adminService, type AdminService } from '../../services/adminService'
 
-const f = 'mt-1 w-full rounded border border-line bg-surface px-3 py-2'
+const f = 'field mt-1'
 const pricingTypes = ['starting_from', 'fixed', 'hourly', 'custom_quote'] as const
 
 type FormState = {
@@ -166,14 +166,14 @@ export default function AdminServices() {
     <div className="mt-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-bold">Service catalogue</h1>
-        <button className="cursor-pointer rounded bg-accent px-4 py-2 font-semibold text-white dark:text-[#12131c]" onClick={startNew}>New service</button>
+        <button className="btn btn-primary btn-sm" onClick={startNew}>New service</button>
       </div>
       <p className="mt-2 text-sm text-muted">Manage public services without code changes. Inactive services are hidden publicly. Archived/deleted services keep existing inquiry references (service link becomes unset) and can be recreated if needed.</p>
 
       {q.isPending && <p role="status" className="mt-4">Loading services…</p>}
-      {q.isError && <p role="alert" className="mt-4 text-red-600">{q.error instanceof Error ? q.error.message : 'Could not load services.'}</p>}
+      {q.isError && <p role="alert" className="mt-4 text-danger">{q.error instanceof Error ? q.error.message : 'Could not load services.'}</p>}
       {save.isSuccess && <p role="status" className="mt-3 text-green-700 dark:text-green-400">Service saved.</p>}
-      {remove.isError && <p role="alert" className="mt-3 text-red-600">{remove.error instanceof Error ? remove.error.message : 'Could not delete service.'}</p>}
+      {remove.isError && <p role="alert" className="mt-3 text-danger">{remove.error instanceof Error ? remove.error.message : 'Could not delete service.'}</p>}
 
       {!q.isPending && !q.isError && rows.length === 0 && <p className="mt-4 text-muted">No services found. Create one to publish it.</p>}
 
@@ -181,7 +181,7 @@ export default function AdminServices() {
         {rows.map((s, i) => (
           <article
             key={s.id}
-            className="rounded border border-line bg-surface p-4"
+            className="card p-4"
             draggable
             onDragStart={() => setDragId(String(s.id))}
             onDragOver={(e) => e.preventDefault()}
@@ -203,7 +203,7 @@ export default function AdminServices() {
                 <button className="cursor-pointer rounded border border-line px-2 py-1 text-sm" onClick={() => move(String(s.id), 1)} disabled={i === rows.length - 1 || reorder.isPending}>↓</button>
                 <button className="cursor-pointer underline text-sm" onClick={() => startEdit(s)}>Edit</button>
                 <button className="cursor-pointer underline text-sm" onClick={() => save.mutate({ ...toForm(s), is_active: !s.is_active } as any)}>{s.is_active ? 'Archive' : 'Activate'}</button>
-                <button className="cursor-pointer underline text-sm text-red-700 dark:text-red-400" onClick={() => {
+                <button className="cursor-pointer underline text-sm text-danger" onClick={() => {
                   if (confirm(`Delete "${s.name}"? Existing inquiries/projects keep their records but may lose this service link. Consider Archiving instead.`)) remove.mutate(String(s.id))
                 }}>Delete</button>
               </div>
@@ -213,23 +213,23 @@ export default function AdminServices() {
       </div>
 
       {edit && (
-        <form className="mt-8 grid gap-4 rounded border border-line bg-surface p-5" onSubmit={submit}>
+        <form className="mt-8 grid gap-4 card p-5" onSubmit={submit}>
           <h2 className="text-2xl font-bold">{edit.id ? 'Edit service' : 'Create service'}</h2>
 
           <div className="grid gap-4 md:grid-cols-2">
             <label className="font-semibold">Name<input className={f} value={edit.name} onChange={(e) => {
               const name = e.target.value
               setEdit((v) => v ? { ...v, name, slug: v.id ? v.slug : (v.slug || slugify(name)) } : v)
-            }} />{errors.name && <span className="text-sm text-red-600">{errors.name}</span>}</label>
-            <label className="font-semibold">Slug<input className={f} value={edit.slug} onChange={(e) => setEdit((v) => v ? { ...v, slug: slugify(e.target.value) } : v)} />{errors.slug && <span className="text-sm text-red-600">{errors.slug}</span>}</label>
-            <label className="font-semibold md:col-span-2">Short description<textarea className={f} rows={2} value={edit.short_description} onChange={(e) => setEdit((v) => v ? { ...v, short_description: e.target.value } : v)} />{errors.short_description && <span className="text-sm text-red-600">{errors.short_description}</span>}</label>
-            <label className="font-semibold md:col-span-2">Full description<textarea className={f} rows={5} value={edit.description} onChange={(e) => setEdit((v) => v ? { ...v, description: e.target.value } : v)} />{errors.description && <span className="text-sm text-red-600">{errors.description}</span>}</label>
-            <label className="font-semibold">Category<input className={f} value={edit.category} onChange={(e) => setEdit((v) => v ? { ...v, category: e.target.value } : v)} />{errors.category && <span className="text-sm text-red-600">{errors.category}</span>}</label>
+            }} />{errors.name && <span className="text-sm text-danger">{errors.name}</span>}</label>
+            <label className="font-semibold">Slug<input className={f} value={edit.slug} onChange={(e) => setEdit((v) => v ? { ...v, slug: slugify(e.target.value) } : v)} />{errors.slug && <span className="text-sm text-danger">{errors.slug}</span>}</label>
+            <label className="font-semibold md:col-span-2">Short description<textarea className={f} rows={2} value={edit.short_description} onChange={(e) => setEdit((v) => v ? { ...v, short_description: e.target.value } : v)} />{errors.short_description && <span className="text-sm text-danger">{errors.short_description}</span>}</label>
+            <label className="font-semibold md:col-span-2">Full description<textarea className={f} rows={5} value={edit.description} onChange={(e) => setEdit((v) => v ? { ...v, description: e.target.value } : v)} />{errors.description && <span className="text-sm text-danger">{errors.description}</span>}</label>
+            <label className="font-semibold">Category<input className={f} value={edit.category} onChange={(e) => setEdit((v) => v ? { ...v, category: e.target.value } : v)} />{errors.category && <span className="text-sm text-danger">{errors.category}</span>}</label>
             <label className="font-semibold">Estimated duration / delivery<input className={f} value={edit.estimated_duration} onChange={(e) => setEdit((v) => v ? { ...v, estimated_duration: e.target.value } : v)} placeholder="e.g. 2–4 weeks" /></label>
             <label className="font-semibold">Pricing type<select className={f} value={edit.pricing_type} onChange={(e) => setEdit((v) => v ? { ...v, pricing_type: e.target.value as FormState['pricing_type'] } : v)}>{pricingTypes.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
-            <label className="font-semibold">Pricing amount<input className={f} type="number" min={0} value={edit.starting_price} onChange={(e) => setEdit((v) => v ? { ...v, starting_price: e.target.value } : v)} placeholder={edit.pricing_type === 'custom_quote' ? 'Leave blank for custom quote' : 'Amount'} />{errors.starting_price && <span className="text-sm text-red-600">{errors.starting_price}</span>}</label>
+            <label className="font-semibold">Pricing amount<input className={f} type="number" min={0} value={edit.starting_price} onChange={(e) => setEdit((v) => v ? { ...v, starting_price: e.target.value } : v)} placeholder={edit.pricing_type === 'custom_quote' ? 'Leave blank for custom quote' : 'Amount'} />{errors.starting_price && <span className="text-sm text-danger">{errors.starting_price}</span>}</label>
             <label className="font-semibold">Currency<input className={f} value={edit.currency} onChange={(e) => setEdit((v) => v ? { ...v, currency: e.target.value } : v)} /></label>
-            <label className="font-semibold">Display order<input className={f} type="number" value={edit.display_order} onChange={(e) => setEdit((v) => v ? { ...v, display_order: e.target.value } : v)} />{errors.display_order && <span className="text-sm text-red-600">{errors.display_order}</span>}</label>
+            <label className="font-semibold">Display order<input className={f} type="number" value={edit.display_order} onChange={(e) => setEdit((v) => v ? { ...v, display_order: e.target.value } : v)} />{errors.display_order && <span className="text-sm text-danger">{errors.display_order}</span>}</label>
             <label className="font-semibold">Icon (optional name/url)<input className={f} value={edit.icon} onChange={(e) => setEdit((v) => v ? { ...v, icon: e.target.value } : v)} /></label>
             <label className="font-semibold">Image URL (optional)<input className={f} value={edit.image_url} onChange={(e) => setEdit((v) => v ? { ...v, image_url: e.target.value } : v)} /></label>
             <label className="font-semibold md:col-span-2">Features & deliverables (one per line)<textarea className={f} rows={5} value={edit.featuresText} onChange={(e) => setEdit((v) => v ? { ...v, featuresText: e.target.value } : v)} /></label>
@@ -240,10 +240,10 @@ export default function AdminServices() {
             <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={edit.is_featured} onChange={(e) => setEdit((v) => v ? { ...v, is_featured: e.target.checked } : v)} /> Featured</label>
           </div>
 
-          {save.isError && <p role="alert" className="text-red-600 dark:text-red-400">{save.error instanceof Error ? save.error.message : 'Could not save service.'}</p>}
+          {save.isError && <p role="alert" className="text-danger">{save.error instanceof Error ? save.error.message : 'Could not save service.'}</p>}
 
           <div className="flex flex-wrap gap-3">
-            <button disabled={save.isPending} className="cursor-pointer rounded bg-accent px-5 py-2 font-semibold text-white disabled:opacity-50 dark:text-[#12131c]">{save.isPending ? 'Saving…' : 'Save service'}</button>
+            <button disabled={save.isPending} className="btn btn-primary btn-sm">{save.isPending ? 'Saving…' : 'Save service'}</button>
             <button type="button" className="cursor-pointer underline" onClick={() => setEdit(null)}>Cancel</button>
           </div>
           <p className="text-xs text-muted">Pricing is administrator-managed. Do not publish invented commercial prices; use custom quote or review placeholder data before activating.</p>

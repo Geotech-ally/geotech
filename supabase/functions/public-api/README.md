@@ -20,6 +20,7 @@ Public, rate-limited API for unauthenticated project inquiries and token-based c
 | `admin_send_reply` | Admin sends text reply | Authenticated admin bearer token + `profiles.role=admin` | Queues client reply notification after successful save |
 | `admin_update_inquiry_status` | Admin updates inquiry status/priority/notes | Authenticated admin | Optional client notification on actual status change via `notify_client` |
 | `admin_set_conversation_status` | Admin closes/reopens conversation | Authenticated admin | Persists status, preserves history; optional notification via `notify_client` |
+| `process_notifications` | Drain the durable notification retry queue | Shared secret (`x-worker-secret`) | Server-to-server only; invoked by a scheduler/cron. Fail-closed (503) when `NOTIFICATION_WORKER_SECRET` is unset, 401 on mismatch. Returns processing counts and aggregate health alerts. |
 
 ## Rate limiting (fail-closed)
 
@@ -51,6 +52,7 @@ Server-side only (Resend API via `delivery.ts`; templates in `src/lib/notificati
 - Events: `inquiry_admin`, `inquiry_client_ack`, `client_message_admin`, `admin_reply_client`, optional `inquiry_status_client`/conversation status notification on explicit actual status change.
 - Templates include inquiry reference, appropriate client details/links; **private message contents are not included** in notifications.
 - DB tracking: `notification_deliveries` (0007) with status/attempts/max attempts/`next_attempt_at`/provider ids/timestamps/redacted errors/payload and unique idempotency keys prevent duplicates. Retries use exponential backoff+jitter for transient failures.
+- Durable retry worker: request handlers persist jobs and do not call the provider. The `process_notifications` action drains due deliveries via two **atomic Postgres functions** (`recover_notification_deliveries` reclaims expired `processing` leases; `claim_notification_deliveries` claims a batch with `FOR UPDATE SKIP LOCKED` so concurrent workers never double-claim). Each claim consumes an attempt; permanent failures and exhausted retries are moved to `dead_letter`. Provider sends carry an `Idempotency-Key` (the delivery id) so Resend dedupes retries. A `notification_delivery_health` view feeds operational alerts (`dead_letter_24h`, `processing_stale`, `pending_stale`, `failed_exhausted`) returned in the worker response and logged as `notification_worker_alerts`. Scheduling uses Supabase `pg_cron`+`pg_net` via migration `0014` when both extensions are enabled; see [`docs/PRODUCTION.md`](../../../docs/PRODUCTION.md) for configuration.
 - `inquiry_status_audit` + `admin_update_inquiry` (0007) and `admin_set_conversation_status` (0009) support authorized, auditable status changes and optional notifications.
 
 ## Conversation management (admin/client)
@@ -68,6 +70,8 @@ CORS: `PUBLIC_API_ALLOWED_ORIGINS`, `PUBLIC_API_ENV`, `PUBLIC_API_ALLOW_LOCALHOS
 Trusted IP (default untrusted): `TRUST_CLIENT_IP_HEADERS`, `TRUSTED_CLIENT_IP_HEADER`, `TRUSTED_PROXY_SECRET_HEADER`, `TRUSTED_PROXY_SECRET`.
 
 Notifications: `RESEND_API_KEY` (or `EMAIL_PROVIDER_API_KEY`), `EMAIL_FROM`, `ADMIN_NOTIFICATION_EMAIL`, `PUBLIC_SITE_URL` (or `SITE_URL`), `ADMIN_DASHBOARD_PATH`, `NOTIFICATION_MAX_ATTEMPTS`.
+
+Notification worker: `NOTIFICATION_WORKER_SECRET` (required to enable `process_notifications`; endpoint fails closed when unset), `NOTIFICATION_WORKER_BATCH` (optional, default 25, max 100 rows per invocation), `NOTIFICATION_WORKER_LEASE` (optional, default 300s processing lease before a job is reclaimed).
 
 ## Logging
 

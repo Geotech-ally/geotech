@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ getUser: vi.fn(), signOut: vi.fn(), signIn: vi.fn(), from: vi.fn(), rpc: vi.fn(), storageFrom: vi.fn() }))
+const mocks = vi.hoisted(() => ({ getUser: vi.fn(), signOut: vi.fn(), signIn: vi.fn(), from: vi.fn(), rpc: vi.fn(), storageFrom: vi.fn(), api: vi.fn() }))
 vi.mock('../lib/supabase', () => ({
   supabase: {
     auth: { getUser: mocks.getUser, signOut: mocks.signOut, signInWithPassword: mocks.signIn },
@@ -9,10 +9,14 @@ vi.mock('../lib/supabase', () => ({
     storage: { from: mocks.storageFrom },
   },
 }))
+vi.mock('../lib/api', () => ({ api: mocks.api }))
 
 import { adminService } from './adminService'
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+  vi.clearAllMocks()
+  mocks.api.mockResolvedValue(undefined)
+})
 
 function profileResult(data: { role: string } | null, error: unknown = null) {
   const terminal = { maybeSingle: vi.fn().mockResolvedValue({ data, error }) }
@@ -104,10 +108,7 @@ describe('admin authorization and messaging behavior', () => {
       upload: vi.fn().mockResolvedValue({ error: null }),
       remove,
     })
-    const single = vi.fn().mockResolvedValue({ data: null, error: new Error('RLS denied') })
-    const select = vi.fn().mockReturnValue({ single })
-    const insert = vi.fn().mockReturnValue({ select })
-    mocks.from.mockReturnValue({ insert })
+    mocks.api.mockRejectedValue(new Error('Message could not be saved. Please try again.'))
     const file = new File(['safe test content'], 'brief.txt', { type: 'text/plain' })
 
     await expect(adminService.send('conversation-id', 'Please review this file', file)).rejects.toThrow('Message could not be saved. Please try again.')

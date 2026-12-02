@@ -7,14 +7,10 @@ import {
   buildInquiryAdminNotification,
   buildInquiryClientAcknowledgement,
   buildInquiryStatusClientNotification,
-  canRetry,
-  createResendProvider,
   isValidEmail,
   makeIdempotencyKey,
-  nextAttemptAt,
   normalizeEmail,
   readNotificationConfigFromEnv,
-  redactError,
   type NotificationConfig,
   type NotificationEventType,
   type NotificationRequest,
@@ -78,73 +74,6 @@ export async function enqueueNotification(db: Db, input: EnqueueInput) {
   return { ok: true as const, id: existing.data.id as string, duplicate: true }
 }
 
-export async function attemptDelivery(db: Db, deliveryId: string, request: NotificationRequest, config: NotificationConfig) {
-  const provider = createResendProvider(fetch)
-  const now = new Date()
-  const current = await db.from('notification_deliveries').select('*').eq('id', deliveryId).single()
-  if (current.error || !current.data) return { delivered: false, skipped: true, reason: 'missing' as const }
-  const rec = current.data as any
-  if (rec.status === 'sent') return { delivered: true, skipped: true, reason: 'already_sent' as const }
-  if (!canRetry(rec.status, rec.attempt_count, rec.max_attempts)) return { delivered: false, skipped: true, reason: 'exhausted' as const }
-  if (rec.next_attempt_at && new Date(rec.next_attempt_at).getTime() > now.getTime() + 1000 && rec.status === 'failed') {
-    return { delivered: false, skipped: true, reason: 'not_due' as const }
-  }
-
-  await db.from('notification_deliveries').update({ status: 'processing', updated_at: now.toISOString() }).eq('id', deliveryId).in('status', ['pending', 'failed', 'processing'])
-
-  if (!config.providerApiKey || !config.fromAddress) {
-    const attemptCount = Number(rec.attempt_count ?? 0) + 1
-    const exhausted = attemptCount >= Number(rec.max_attempts ?? 5)
-    await db.from('notification_deliveries').update({
-      status: exhausted ? 'failed' : 'failed',
-      attempt_count: attemptCount,
-      last_error: 'Email provider is not configured.',
-      next_attempt_at: exhausted ? rec.next_attempt_at : nextAttemptAt(now, attemptCount),
-      failed_at: exhausted ? now.toISOString() : rec.failed_at,
-      updated_at: now.toISOString(),
-    }).eq('id', deliveryId)
-    return { delivered: false, skipped: false, reason: 'not_configured' as const }
-  }
-  if (!isValidEmail(request.recipient)) {
-    await db.from('notification_deliveries').update({
-      status: 'skipped',
-      last_error: 'Recipient email is invalid.',
-      updated_at: now.toISOString(),
-      failed_at: now.toISOString(),
-      attempt_count: Number(rec.attempt_count ?? 0) + 1,
-    }).eq('id', deliveryId)
-    return { delivered: false, skipped: true, reason: 'invalid_recipient' as const }
-  }
-
-  const result = await provider.send({ recipient: request.recipient, subject: request.subject, html: request.html, text: request.text }, config)
-  const attemptCount = Number(rec.attempt_count ?? 0) + 1
-  if (result.ok) {
-    await db.from('notification_deliveries').update({
-      status: 'sent',
-      attempt_count: attemptCount,
-      provider: result.provider,
-      provider_message_id: result.id,
-      last_error: null,
-      sent_at: now.toISOString(),
-      updated_at: now.toISOString(),
-      next_attempt_at: now.toISOString(),
-    }).eq('id', deliveryId)
-    return { delivered: true, skipped: false, reason: 'sent' as const }
-  }
-
-  const exhausted = !result.transient || attemptCount >= Number(rec.max_attempts ?? 5)
-  await db.from('notification_deliveries').update({
-    status: exhausted ? 'failed' : 'pending',
-    attempt_count: attemptCount,
-    provider: result.provider,
-    last_error: redactError(result.error),
-    next_attempt_at: exhausted ? rec.next_attempt_at : nextAttemptAt(now, attemptCount),
-    failed_at: exhausted ? now.toISOString() : rec.failed_at,
-    updated_at: now.toISOString(),
-  }).eq('id', deliveryId)
-  return { delivered: false, skipped: false, reason: exhausted ? 'failed' as const : 'retry_scheduled' as const }
-}
-
 export async function sendNotification(db: Db, req: NotificationRequest, config: NotificationConfig) {
   const enq = await enqueueNotification(db, {
     eventType: req.eventType,
@@ -158,8 +87,9 @@ export async function sendNotification(db: Db, req: NotificationRequest, config:
     maxAttempts: config.maxAttempts ?? 5,
   })
   if (!enq.ok) return { ok: false as const, error: enq.error }
-  const result = await attemptDelivery(db, enq.id, req, config)
-  return { ok: true as const, id: enq.id, duplicate: enq.duplicate, ...result }
+  // The HTTP request only writes the durable job. Provider I/O is exclusively
+  // performed by the scheduled worker, independent of the request lifecycle.
+  return { ok: true as const, id: enq.id, duplicate: enq.duplicate, queued: true as const }
 }
 
 export async function sendInquiryNotifications(db: Db, input: { inquiryId: string; conversationId: string; conversationToken: string; clientName: string; clientEmail: string; companyName?: string | null }, config: NotificationConfig) {
@@ -226,39 +156,6 @@ export async function sendInquiryStatusClientNotification(db: Db, input: { inqui
   }, config)
 }
 
-export async function processPendingNotifications(db: Db, config: NotificationConfig, limit = 10) {
-  const nowIso = new Date().toISOString()
-  const { data, error } = await db
-    .from('notification_deliveries')
-    .select('*')
-    .in('status', ['pending', 'failed'])
-    .lte('next_attempt_at', nowIso)
-    .order('next_attempt_at', { ascending: true })
-    .limit(limit)
-  if (error || !data) return { ok: false as const, error }
-  let processed = 0
-  for (const row of data as any[]) {
-    const req: NotificationRequest = {
-      eventType: row.event_type,
-      eventKey: row.event_key,
-      recipient: row.recipient,
-      recipientRole: row.recipient_role,
-      subject: row.subject ?? '',
-      html: (row.payload?.html as string) || '',
-      text: (row.payload?.text as string) || '',
-      payload: row.payload ?? {},
-    }
-    // For retries we need content; persist minimal render inputs not necessary, so rebuild from payload hints is limited.
-    // Instead skip if no subject/payload hints; real sends happen at enqueue time with full content. Retries here only for rows
-    // enqueued as pending but not attempted due to transient enqueue-time issue when html/text stored in payload.
-    if (!req.subject) continue
-    if (!req.html || !req.text) {
-      // cannot safely resend without stored content; mark failed terminal if exhausted-like state to avoid infinite loop
-      await db.from('notification_deliveries').update({ status: 'failed', last_error: 'Missing template content for retry.', updated_at: nowIso, failed_at: nowIso }).eq('id', row.id)
-      continue
-    }
-    await attemptDelivery(db, row.id, req, config)
-    processed++
-  }
-  return { ok: true as const, processed }
-}
+// Durable queue worker lives in a pure, edge-agnostic module; re-exported here
+// so existing importers keep a single entrypoint.
+export { processPendingNotifications, type NotificationWorkerSummary } from './worker.ts'

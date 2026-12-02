@@ -7,7 +7,7 @@
 - Authorization: Implemented (RLS/policies reviewed)
 - Application security: Partially complete
 - Customer messaging: Partially complete
-- Notification reliability: Partially complete
+- Notification reliability: Implemented (durable retry worker `process_notifications` with atomic claim + crash-safe reclaim; migration 0012; scheduling documented; unit-tested). Live provider/DB verification still pending in this environment.
 - Admin functionality: Partially complete
 - Performance: Not verified
 - Accessibility: Not verified

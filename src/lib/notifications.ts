@@ -56,7 +56,7 @@ export function backoffSeconds(attempt: number) {
   // attempt starts at 1 for first retry scheduling; cap to avoid runaway delays.
   const base = Math.min(3600, 30 * Math.pow(2, Math.max(0, attempt - 1)))
   const jitter = Math.floor(base * 0.1)
-  return base + jitter
+  return Math.min(3600, base + jitter)
 }
 
 export function nextAttemptAt(now: Date, attempt: number) {

@@ -14,12 +14,14 @@ import {
 } from './rateLimit.ts'
 import {
   getNotificationConfig,
+  processPendingNotifications,
   sendAdminReplyClientNotification,
   sendClientMessageAdminNotification,
   sendInquiryNotifications,
   sendInquiryStatusClientNotification,
 } from './delivery.ts'
 import { shouldSendStatusNotification } from './notifications.ts'
+import { verifyWorkerSecret } from '../../../src/lib/workerAuth.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? ''
@@ -40,6 +42,15 @@ const CORS_CONFIG = readCorsConfigFromEnv({
   PUBLIC_API_ALLOW_NULL_ORIGIN: Deno.env.get('PUBLIC_API_ALLOW_NULL_ORIGIN') ?? undefined,
 })
 const NOTIFY_CONFIG = getNotificationConfig()
+const WORKER_SECRET = Deno.env.get('NOTIFICATION_WORKER_SECRET') ?? ''
+const WORKER_BATCH = (() => {
+  const n = Number(Deno.env.get('NOTIFICATION_WORKER_BATCH') ?? '25')
+  return Number.isFinite(n) && n > 0 ? Math.min(Math.floor(n), 100) : 25
+})()
+const WORKER_LEASE = (() => {
+  const n = Number(Deno.env.get('NOTIFICATION_WORKER_LEASE') ?? '300')
+  return Number.isFinite(n) && n > 0 ? Math.min(Math.floor(n), 3600) : 300
+})()
 
 const TYPES = ['application/pdf', 'image/png', 'image/jpeg', 'text/plain', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']
 
@@ -93,9 +104,20 @@ async function getAuthedAdmin(req: Request) {
   return { userId: data.user.id as string }
 }
 
-function safeNotify(task: Promise<unknown>, event: string, fields: Record<string, unknown> = {}) {
-  // Notification delivery must never discard successful stored operations.
-  task.catch(() => log('warn', 'notification_delivery_error', { event, ...fields }))
+async function safeNotify(task: Promise<unknown>, event: string, fields: Record<string, unknown> = {}) {
+  // Wait for durable enqueue, but never let notification persistence failure
+  // change the outcome of the already-committed inquiry/message operation.
+  try {
+    const result = await task
+    const failed = result && typeof result === 'object' && (
+      ('ok' in result && (result as { ok?: unknown }).ok === false)
+      || Object.values(result).some((value) => !!value && typeof value === 'object' && 'ok' in value && (value as { ok?: unknown }).ok === false)
+    )
+    if (failed) {
+      log('warn', 'notification_enqueue_error', { event, ...fields })
+    }
+  }
+  catch { log('warn', 'notification_enqueue_error', { event, ...fields }) }
 }
 
 const opt = z.string().trim().max(200).optional()
@@ -110,10 +132,11 @@ const submitSchema = z.object({ action: z.literal('submit_inquiry'), name: z.str
 const clientGetSchema = z.object({ action: z.literal('client_get'), token: z.string().uuid() }).strict()
 const uploadSchema = z.object({ action: z.literal('upload_url'), token: z.string().uuid(), filename: z.string().min(1).max(255), size: z.number().int().positive().max(5242880), type: z.string().min(1).max(120) }).strict()
 const clientSendSchema = z.object({ action: z.literal('client_send'), token: z.string().uuid(), message: z.string().trim().min(1).max(5000), attachment_path: z.string().min(1).max(500).optional() }).strict()
-const adminReplySchema = z.object({ action: z.literal('admin_send_reply'), conversation_id: z.string().uuid(), message: z.string().trim().min(1).max(5000) }).strict()
+const adminReplySchema = z.object({ action: z.literal('admin_send_reply'), conversation_id: z.string().uuid(), message: z.string().trim().min(1).max(5000), attachment_path: z.string().min(1).max(500).optional() }).strict()
 const adminStatusSchema = z.object({ action: z.literal('admin_update_inquiry_status'), inquiry_id: z.string().uuid(), status: z.enum(['new','reviewing','contacted','proposal_sent','negotiating','approved','rejected','completed']), notify_client: z.boolean().optional().default(false), priority: z.enum(['low','normal','high']).optional(), admin_notes: z.string().max(5000).nullable().optional() }).strict()
 const adminConversationStatusSchema = z.object({ action: z.literal('admin_set_conversation_status'), conversation_id: z.string().uuid(), status: z.enum(['open','closed']), notify_client: z.boolean().optional().default(false) }).strict()
-const requestSchema = z.discriminatedUnion('action', [submitSchema, clientGetSchema, uploadSchema, clientSendSchema, adminReplySchema, adminStatusSchema, adminConversationStatusSchema])
+const workerSchema = z.object({ action: z.literal('process_notifications') }).strict()
+const requestSchema = z.discriminatedUnion('action', [submitSchema, clientGetSchema, uploadSchema, clientSendSchema, adminReplySchema, adminStatusSchema, adminConversationStatusSchema, workerSchema])
 
 Deno.serve(async (req) => {
   const cors = resolveCorsDecision(req.headers.get('origin'), CORS_CONFIG)
@@ -155,6 +178,30 @@ Deno.serve(async (req) => {
 
     const p = parsed.data
     const action = p.action
+
+    if (action === 'process_notifications') {
+      // Server-to-server worker trigger (scheduler/cron). Gated by a shared
+      // secret only; fail closed when the secret is not configured.
+      if (!WORKER_SECRET) {
+        log('error', 'notification_worker_not_configured', { action })
+        return fail('service_unavailable', 'This service is temporarily unavailable. Please try again shortly.', 503, { ...headers, 'Retry-After': '60' })
+      }
+      if (!verifyWorkerSecret(req.headers.get('x-worker-secret'), WORKER_SECRET)) {
+        log('warn', 'notification_worker_unauthorized', { action })
+        return fail('unauthorized', 'Worker access required.', 401, headers)
+      }
+      const summary = await processPendingNotifications(sb, NOTIFY_CONFIG, WORKER_BATCH, WORKER_LEASE)
+      if (!summary.ok) {
+        log('error', 'notification_worker_failed', { action })
+        return fail('request_failed', 'We could not process notifications. Please try again.', 500, headers)
+      }
+      if (summary.alerts && summary.alerts.length) {
+        log('warn', 'notification_worker_alerts', { action, alerts: summary.alerts })
+      }
+      log('info', 'notification_worker_processed', { action, processed: summary.processed, reclaimed: summary.reclaimed, skipped: summary.skipped, dead_lettered: summary.deadLettered })
+      return out({ ok: true, processed: summary.processed, reclaimed: summary.reclaimed, skipped: summary.skipped, dead_lettered: summary.deadLettered, alerts: summary.alerts ?? [] }, 200, headers)
+    }
+
     const clientIp = extractTrustedClientIp(req.headers, TRUSTED_IP_CONFIG)
     if (!clientIp.trusted) {
       log('warn', 'client_ip_unverified', { action, source: clientIp.source })
@@ -198,7 +245,7 @@ Deno.serve(async (req) => {
 
       // Inquiry is stored successfully at this point. Email delivery is best-effort and must never discard it.
       if (inquiryId && conversationId) {
-        safeNotify(sendInquiryNotifications(sb, {
+        await safeNotify(sendInquiryNotifications(sb, {
           inquiryId, conversationId, conversationToken: token,
           clientName: p.name, clientEmail: p.email, companyName: p.company_name ?? null,
         }, NOTIFY_CONFIG), 'inquiry_submitted', { action })
@@ -220,10 +267,19 @@ Deno.serve(async (req) => {
       const { data: inquiry, error: iErr } = await sb.from('inquiries').select('id,email').eq('id', conv.inquiry_id).maybeSingle()
       if (iErr || !inquiry) return fail('request_failed', 'We could not load this inquiry. Please try again.', 500, headers)
 
-      const { data: inserted, error: insErr } = await sb.from('messages').insert({ conversation_id: conv.id, sender_type: 'admin', message: p.message, attachment_path: null }).select('id').single()
+      let attachmentPath: string | null = null
+      if (p.attachment_path) {
+        if (!isConversationAttachmentPath(p.attachment_path, conv.id)) return fail('invalid_request', 'Invalid attachment.', 400, headers)
+        const folder = p.attachment_path.split('/')[0]
+        const name = p.attachment_path.split('/')[1]
+        const { data: objects, error: listErr } = await sb.storage.from('attachments').list(folder, { search: name })
+        if (listErr || !objects?.some((o) => o.name === name)) return fail('invalid_request', 'Attachment not found.', 400, headers)
+        attachmentPath = p.attachment_path
+      }
+      const { data: inserted, error: insErr } = await sb.from('messages').insert({ conversation_id: conv.id, sender_type: 'admin', message: p.message, attachment_path: attachmentPath }).select('id').single()
       if (insErr || !inserted) return fail('message_failed', 'Your reply could not be sent. Please try again.', 500, headers)
 
-      safeNotify(sendAdminReplyClientNotification(sb, {
+      await safeNotify(sendAdminReplyClientNotification(sb, {
         inquiryId: String(inquiry.id), conversationToken: String(conv.access_token), clientEmail: String(inquiry.email), messageId: String(inserted.id),
       }, NOTIFY_CONFIG), 'admin_reply', { action })
 
@@ -242,7 +298,7 @@ Deno.serve(async (req) => {
       if (error || !data) return fail('request_failed', 'We could not update this conversation. Please try again.', 500, headers)
       const result = data as Record<string, unknown>
       if (shouldSendStatusNotification(String(result.old_status ?? ''), String(result.new_status ?? ''), p.notify_client === true) && result.conversation_token && result.client_email) {
-        safeNotify(sendInquiryStatusClientNotification(sb, {
+        await safeNotify(sendInquiryStatusClientNotification(sb, {
           inquiryId: String(result.inquiry_id),
           conversationToken: String(result.conversation_token),
           clientEmail: String(result.client_email),
@@ -269,7 +325,7 @@ Deno.serve(async (req) => {
       if (error || !data) return fail('request_failed', 'We could not update this inquiry. Please try again.', 500, headers)
       const result = data as Record<string, unknown>
       if (shouldSendStatusNotification(String(result.old_status ?? ''), String(result.new_status ?? ''), result.notify_client === true) && result.conversation_token && result.client_email) {
-        safeNotify(sendInquiryStatusClientNotification(sb, {
+        await safeNotify(sendInquiryStatusClientNotification(sb, {
           inquiryId: String(result.id),
           conversationToken: String(result.conversation_token),
           clientEmail: String(result.client_email),
@@ -348,7 +404,7 @@ Deno.serve(async (req) => {
 
     // Message is saved. Notify admin asynchronously/best-effort without failing the client request.
     if (conv.inquiry_id && insertedMessageId) {
-      safeNotify(sendClientMessageAdminNotification(sb, {
+      await safeNotify(sendClientMessageAdminNotification(sb, {
         inquiryId: String(conv.inquiry_id), conversationId: String(conv.id), messageId: String(insertedMessageId),
       }, NOTIFY_CONFIG), 'client_message_admin', { action })
     }

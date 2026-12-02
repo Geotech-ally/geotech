@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase'
-export interface Project { id:string; title:string; slug:string; summary:string; problem:string|null; solution:string|null; result:string|null; technologies:string[] }
+export interface Project { id:string; title:string; slug:string; summary:string; problem:string|null; solution:string|null; result:string|null; technologies:string[]; image_url:string|null; repository_url:string|null }
 export interface Testimonial { id:string; author:string; role:string|null; quote:string }
 export interface CompanyProfile {
   id: string
@@ -19,8 +19,10 @@ export interface CompanyProfile {
   is_published: boolean
 }
 
+const PROJECT_COLS = 'id,title,slug,summary,problem,solution,result,technologies,image_url,repository_url'
 export const contentService = {
-  async projects() { const { data, error } = await supabase.from('projects').select('id,title,slug,summary,problem,solution,result,technologies').eq('is_published', true).order('display_order').order('created_at', { ascending: false }); if (error) throw error; return data as Project[] },
+  async projects() { const { data, error } = await supabase.from('projects').select(PROJECT_COLS).eq('is_published', true).order('display_order').order('created_at', { ascending: false }); if (error) throw error; return data as Project[] },
+  async project(slug: string) { const { data, error } = await supabase.from('projects').select(PROJECT_COLS).eq('slug', slug).eq('is_published', true).maybeSingle(); if (error) throw error; return data as Project | null },
   async testimonials() { const { data, error } = await supabase.from('testimonials').select('id,author,role,quote').eq('is_published', true).order('created_at', { ascending: false }); if (error) throw error; return data as Testimonial[] },
   async companyProfile(): Promise<CompanyProfile | null> {
     const { data, error } = await supabase

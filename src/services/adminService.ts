@@ -222,11 +222,6 @@ export const adminService = {
   },
   async send(conversationId: string, message: string, file?: File | null) {
     if (!message.trim() || message.trim().length > 5000) throw new Error('Write a message of 1–5000 characters before sending.')
-    // Server-side action for text-only replies enables secure admin-reply notifications without exposing provider creds.
-    if (!file) {
-      await api('admin_send_reply', { conversation_id: conversationId, message: message.trim() }, { admin: true })
-      return
-    }
     let attachment_path: string | null = null
     if (file) {
       if (!ATTACHMENT_TYPES.has(file.type) || file.size <= 0 || file.size > MAX_ATTACHMENT_SIZE) throw new Error(attachmentError)
@@ -234,15 +229,13 @@ export const adminService = {
       const up = await supabase.storage.from('attachments').upload(attachment_path, file)
       if (up.error) throw new Error(attachmentError)
     }
-    const result = await supabase.from('messages').insert({ conversation_id: conversationId, sender_type: 'admin', message: message.trim(), attachment_path }).select('id').single()
-    if (result.error) {
-      let cleanupFailed = false
+    try {
+      await api('admin_send_reply', { conversation_id: conversationId, message: message.trim(), attachment_path }, { admin: true })
+    } catch (err) {
       if (attachment_path) {
-        try { cleanupFailed = !!(await supabase.storage.from('attachments').remove([attachment_path])).error }
-        catch { cleanupFailed = true }
+        try { await supabase.storage.from('attachments').remove([attachment_path]) } catch { /* ignore cleanup error */ }
       }
-      if (cleanupFailed) throw new Error('Message could not be saved and its uploaded file could not be removed. Contact an administrator before retrying.')
-      throw new Error('Message could not be saved. Please try again.')
+      throw err
     }
   },
   async contentList(t: ContentTable) { return ok<Row[]>(await supabase.from(t).select('*').order('created_at', { ascending: false })) },

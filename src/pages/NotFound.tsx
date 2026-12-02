@@ -11,10 +11,10 @@ export default function NotFound() {
         The page you are looking for doesn’t exist, has been moved, or is temporarily unavailable.
       </p>
       <div className="mt-8 flex flex-wrap justify-center gap-4">
-        <Link to="/" className="rounded bg-accent px-6 py-3 font-semibold text-white dark:text-[#12131c]">
+        <Link to="/" className="btn btn-primary">
           Back to Homepage
         </Link>
-        <Link to="/services" className="rounded border border-line px-6 py-3 font-semibold">
+        <Link to="/services" className="btn btn-secondary">
           Browse Services
         </Link>
       </div>

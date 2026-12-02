@@ -3,11 +3,11 @@ import { useQuery } from '@tanstack/react-query'
 import { adminService, type ConversationSummary } from '../../services/adminService'
 import Thread from './Thread'
 
-const f = 'rounded border border-line bg-surface px-2 py-1'
+const f = 'field-sm'
 
 function StatusBadge({ status }: { status: 'open' | 'closed' }) {
   return (
-    <span className={`rounded px-2 py-0.5 text-xs font-semibold ${status === 'open' ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300' : 'bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-200'}`}>
+    <span className={`rounded px-2 py-0.5 text-xs font-semibold ${status === 'open' ? 'bg-ok-soft text-ok' : 'bg-band text-muted'}`}>
       {status === 'open' ? 'Open' : 'Closed'}
     </span>
   )
@@ -47,14 +47,14 @@ export default function Conversations() {
 
         {q.isPending && <p role="status" className="mt-4 text-muted">Loading conversations…</p>}
         {q.isError && (
-          <div role="alert" className="mt-4 rounded border border-red-200 bg-red-50 p-3 text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
+          <div role="alert" className="mt-4 rounded border border-red-200 bg-red-50 p-3 text-danger dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
             <p>{q.error instanceof Error ? q.error.message : 'Could not load conversations.'}</p>
             <button className="mt-2 cursor-pointer underline" onClick={() => q.refetch()}>Try again</button>
           </div>
         )}
         {!q.isPending && !q.isError && rows.length === 0 && <p className="mt-4 text-muted">No conversations found.</p>}
 
-        <ul className="mt-3 divide-y divide-line rounded border border-line bg-surface">
+        <ul className="mt-3 divide-y divide-line card overflow-hidden">
           {rows.map((c) => (
             <li key={c.conversation_id}>
               <button
@@ -83,7 +83,7 @@ export default function Conversations() {
 
       <div>
         {cur ? (
-          <article className="rounded border border-line bg-surface p-5">
+          <article className="card p-5">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-xl font-bold">{cur.client_name}</h2>
               <StatusBadge status={cur.status} />

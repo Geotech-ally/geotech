@@ -2,53 +2,92 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { CheckCircle2, Loader2, ArrowRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { inquirySchema, type InquiryInput } from '../lib/schemas'
 import { inquiriesService } from '../services/inquiriesService'
 import { servicesService } from '../services/servicesService'
 import SEO from '../components/SEO'
+import { PageHeader } from '../components/ui'
 import { ROUTE_METADATA } from '../lib/seoConfig'
 const budgets = ['Under KSh 50,000','KSh 50,000 – 150,000','KSh 150,000 – 500,000','Above KSh 500,000','Not sure yet']
 const timelines = ['As soon as possible','Within 1 month','1–3 months','Flexible']
-const input = 'mt-1 w-full rounded border border-line bg-surface px-3 py-2'
-function F({ id, label, err, children }: { id: string; label: string; err?: string; children: ReactNode }) {
-  return (<div><label htmlFor={id} className="font-semibold">{label}</label>{children}{err && <p id={`${id}-e`} role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">{err}</p>}</div>)
+const MAX_DESC = 5000
+function F({ id, label, err, hint, required, children }: { id: string; label: string; err?: string; hint?: string; required?: boolean; children: ReactNode }) {
+  return (<div>
+    <label htmlFor={id} className="font-semibold">{label}{required ? <span aria-hidden="true" className="text-danger"> *</span> : <span className="ml-1 text-sm font-normal text-muted">(optional)</span>}</label>
+    {hint && <p id={`${id}-h`} className="text-sm text-muted">{hint}</p>}
+    <div className="mt-1">{children}</div>
+    {err && <p id={`${id}-e`} role="alert" className="mt-1 text-sm text-danger">{err}</p>}
+  </div>)
+}
+function Group({ legend, desc, children }: { legend: string; desc?: string; children: ReactNode }) {
+  return (<fieldset className="card grid gap-5 p-6"><legend className="float-left mb-1 w-full font-display text-xl font-bold">{legend}</legend>
+    {desc && <p className="-mt-3 clear-both text-sm text-muted">{desc}</p>}{children}</fieldset>)
 }
 export default function Start() {
   const [params] = useSearchParams()
   const services = useQuery({ queryKey: ['services'], queryFn: servicesService.list })
   const pre = services.data?.find(s => s.slug === params.get('service'))?.id ?? ''
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<InquiryInput>({ resolver: zodResolver(inquirySchema), values: { service_id: pre } as InquiryInput })
+  const { register, handleSubmit, reset, watch, formState: { errors } } = useForm<InquiryInput>({ resolver: zodResolver(inquirySchema), values: { service_id: pre } as InquiryInput })
   const m = useMutation({ mutationFn: inquiriesService.submit, onSuccess: () => reset() })
-  if (m.isSuccess) return <div role="status" className="mx-auto max-w-xl px-4 py-20"><h1 className="text-3xl font-bold">Inquiry sent</h1><p className="mt-3 text-muted">Thanks. I'll review your project and reply by email within two working days.</p>{m.data && <p className="mt-4">Follow the conversation, add files and reply here: <Link className="font-semibold underline" to={`/c/${m.data}`}>open your conversation page</Link>. Bookmark it; the link is private to you.</p>}</div>
-  return (
-    <div className="mx-auto max-w-2xl px-4 py-14">
-      <SEO
-        title={ROUTE_METADATA.start.title}
-        description={ROUTE_METADATA.start.description}
-        canonical={ROUTE_METADATA.start.canonicalPath}
-        keywords={ROUTE_METADATA.start.keywords}
-        breadcrumbs={[
-          { name: 'Home', path: '/' },
-          { name: 'Start a Project', path: '/start' },
-        ]}
-      />
-      <h1 className="text-4xl font-bold">Start a project</h1>
-    <form onSubmit={handleSubmit(v => m.mutate(v))} noValidate className="relative mt-8 grid gap-5">
-      <F id="name" label="Full name" err={errors.name?.message}><input id="name" className={input} aria-describedby="name-e" aria-invalid={!!errors.name} {...register('name')}/></F>
-      <F id="email" label="Email" err={errors.email?.message}><input id="email" type="email" className={input} aria-describedby="email-e" aria-invalid={!!errors.email} {...register('email')}/></F>
-      <div className="grid gap-5 sm:grid-cols-2">
-        <F id="phone" label="Phone"><input id="phone" type="tel" className={input} {...register('phone')}/></F>
-        <F id="whatsapp" label="WhatsApp number"><input id="whatsapp" type="tel" className={input} {...register('whatsapp')}/></F></div>
-      <F id="company_name" label="Company or business"><input id="company_name" className={input} {...register('company_name')}/></F>
-      <F id="service_id" label="Service"><select id="service_id" className={input} {...register('service_id')}><option value="">Not sure yet</option>{services.data?.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></F>
-      <F id="project_description" label="What do you need built?" err={errors.project_description?.message}><textarea id="project_description" rows={5} className={input} aria-describedby="project_description-e" aria-invalid={!!errors.project_description} {...register('project_description')}/></F>
-      <div className="grid gap-5 sm:grid-cols-2">
-        <F id="budget_range" label="Budget"><select id="budget_range" className={input} {...register('budget_range')}><option value="">Select</option>{budgets.map(b => <option key={b}>{b}</option>)}</select></F>
-        <F id="timeline" label="Timeline"><select id="timeline" className={input} {...register('timeline')}><option value="">Select</option>{timelines.map(b => <option key={b}>{b}</option>)}</select></F></div>
-      <F id="referral_source" label="How did you hear about me?"><input id="referral_source" className={input} {...register('referral_source')}/></F>
-      <div aria-hidden="true" className="absolute -left-[9999px]"><label>Website<input tabIndex={-1} autoComplete="off" {...register('website')}/></label></div>
-      {m.isError && <p role="alert" className="text-red-600 dark:text-red-400">{m.error.message}</p>}
-      <button disabled={m.isPending} className="cursor-pointer rounded bg-accent px-6 py-3 font-semibold text-white disabled:opacity-60 dark:text-[#12131c]">{m.isPending ? 'Sending…' : 'Send inquiry'}</button>
-    </form></div>)
+  const len = (watch('project_description') ?? '').length
+  const errCount = Object.keys(errors).length
+  const d = (id: string, hasHint = false) => [errors[id as keyof InquiryInput] ? `${id}-e` : '', hasHint ? `${id}-h` : ''].filter(Boolean).join(' ') || undefined
+
+  if (m.isSuccess) return (
+    <div role="status" className="container-page section"><div className="card mx-auto max-w-xl p-8 text-center">
+      <CheckCircle2 size={44} className="mx-auto text-ok" aria-hidden="true" />
+      <h1 className="mt-4 text-3xl font-bold">Inquiry sent</h1>
+      <p className="mt-3 text-muted">Thanks. I'll review your project and reply by email within two working days.</p>
+      {m.data && <p className="mt-5">Follow the conversation, add files and reply here: <Link className="font-semibold text-accent underline underline-offset-4" to={`/c/${m.data}`}>open your conversation page</Link>. Bookmark it; the link is private to you.</p>}
+      <Link to="/" className="btn btn-secondary mt-6">Back to home</Link>
+    </div></div>)
+
+  return (<>
+    <SEO title={ROUTE_METADATA.start.title} description={ROUTE_METADATA.start.description} canonical={ROUTE_METADATA.start.canonicalPath} keywords={ROUTE_METADATA.start.keywords}
+      breadcrumbs={[{ name: 'Home', path: '/' }, { name: 'Start a Project', path: '/start' }]} />
+    <PageHeader eyebrow="Enquiry" title="Start a project" intro={<>Share a few details and you will get a reply by email. Fields marked <span className="text-danger" aria-hidden="true">*</span><span className="sr-only">with an asterisk</span> are required.</>} />
+    <div className="container-page section"><form onSubmit={handleSubmit(v => m.mutate(v))} noValidate className="relative mx-auto grid max-w-2xl gap-6" aria-busy={m.isPending}>
+      {errCount > 0 && <p role="alert" className="rounded-lg border border-danger/40 bg-danger-soft p-3 text-danger">Please fix the {errCount} highlighted field{errCount === 1 ? '' : 's'} below and send again.</p>}
+
+      <Group legend="1. About you">
+        <F id="name" label="Full name" required err={errors.name?.message}><input id="name" autoComplete="name" className="field" aria-describedby={d('name')} aria-invalid={!!errors.name} {...register('name')} /></F>
+        <F id="email" label="Email" required err={errors.email?.message}><input id="email" type="email" autoComplete="email" inputMode="email" className="field" aria-describedby={d('email')} aria-invalid={!!errors.email} {...register('email')} /></F>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <F id="phone" label="Phone"><input id="phone" type="tel" autoComplete="tel" className="field" {...register('phone')} /></F>
+          <F id="whatsapp" label="WhatsApp number"><input id="whatsapp" type="tel" autoComplete="tel" className="field" {...register('whatsapp')} /></F>
+        </div>
+      </Group>
+
+      <Group legend="2. Your business">
+        <F id="company_name" label="Company or business"><input id="company_name" autoComplete="organization" className="field" {...register('company_name')} /></F>
+      </Group>
+
+      <Group legend="3. What you need">
+        <F id="service_id" label="Service" hint="Choose the closest match, or leave as “Not sure yet”."><select id="service_id" className="field" aria-describedby="service_id-h" {...register('service_id')}><option value="">Not sure yet</option>{services.data?.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></F>
+        <F id="project_description" label="Project description" required hint="What do you need built, and what problem should it solve? At least 20 characters." err={errors.project_description?.message}>
+          <textarea id="project_description" rows={6} maxLength={MAX_DESC} className="field" aria-describedby={d('project_description', true)} aria-invalid={!!errors.project_description} {...register('project_description')} />
+          <p className="mt-1 text-right text-xs text-muted" aria-hidden="true">{len} / {MAX_DESC}</p>
+        </F>
+      </Group>
+
+      <Group legend="4. Budget and timeline">
+        <div className="grid gap-5 sm:grid-cols-2">
+          <F id="budget_range" label="Budget"><select id="budget_range" className="field" {...register('budget_range')}><option value="">Select</option>{budgets.map(b => <option key={b}>{b}</option>)}</select></F>
+          <F id="timeline" label="Timeline"><select id="timeline" className="field" {...register('timeline')}><option value="">Select</option>{timelines.map(b => <option key={b}>{b}</option>)}</select></F>
+        </div>
+      </Group>
+
+      <Group legend="5. Referral">
+        <F id="referral_source" label="How did you hear about me?"><input id="referral_source" className="field" {...register('referral_source')} /></F>
+      </Group>
+
+      <div aria-hidden="true" className="absolute -left-[9999px]"><label>Website<input tabIndex={-1} autoComplete="off" {...register('website')} /></label></div>
+      {m.isError && <p role="alert" className="rounded-lg border border-danger/40 bg-danger-soft p-3 text-danger">{m.error.message}</p>}
+      <button disabled={m.isPending} className="btn btn-primary w-full sm:w-auto sm:justify-self-start">
+        {m.isPending ? <><Loader2 size={18} className="animate-spin" aria-hidden="true" />Sending…</> : <>Send inquiry<ArrowRight size={18} aria-hidden="true" /></>}
+      </button>
+    </form></div>
+  </>)
 }

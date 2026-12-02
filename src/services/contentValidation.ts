@@ -4,12 +4,23 @@ const id = z.string().uuid().optional()
 const slug = z.string().trim().min(1, 'Enter a slug.')
 const published = z.boolean().optional().default(false)
 const createdAt = z.string().datetime({ offset: true }).optional()
+const optionalHttpUrl = z.preprocess(
+  (value) => typeof value === 'string' && value.trim() === '' ? null : value,
+  z.string().trim().url('Enter a valid repository URL.').refine(
+    (value) => /^https?:\/\//i.test(value),
+    'Repository URL must use HTTP or HTTPS.',
+  ).nullable().optional(),
+)
+const optionalGitHubUrl = z.preprocess(
+  (value) => typeof value === 'string' && value.trim() === '' ? null : value,
+  z.string().trim().regex(/^https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/?$/i, 'Enter a valid GitHub repository URL.').nullable().optional(),
+)
 
 const schemas = {
   projects: z.object({
     id, title: z.string().trim().min(1), slug, summary: z.string().trim().min(1),
     problem: z.string().nullable().optional(), solution: z.string().nullable().optional(), result: z.string().nullable().optional(),
-    technologies: z.array(z.string()).optional().default([]), image_url: z.string().nullable().optional(),
+    technologies: z.array(z.string()).optional().default([]), image_url: optionalHttpUrl, repository_url: optionalGitHubUrl,
     service_id: z.string().uuid().nullable().optional(), is_published: published,
     display_order: z.number().int().optional().default(0), created_at: createdAt,
   }).strict(),

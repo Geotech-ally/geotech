@@ -24,7 +24,7 @@ it('reads only published projects and applies stable schema-backed ordering', as
   const q = queryWithResult({ data: [], error: null })
   await expect(contentService.projects()).resolves.toEqual([])
   expect(from).toHaveBeenCalledWith('projects')
-  expect(q.select).toHaveBeenCalledWith('id,title,slug,summary,problem,solution,result,technologies')
+  expect(q.select).toHaveBeenCalledWith('id,title,slug,summary,problem,solution,result,technologies,image_url,repository_url')
   expect(q.eq).toHaveBeenCalledWith('is_published', true)
   expect(q.order).toHaveBeenNthCalledWith(1, 'display_order')
   expect(q.order).toHaveBeenNthCalledWith(2, 'created_at', { ascending: false })

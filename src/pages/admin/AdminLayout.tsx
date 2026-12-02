@@ -16,16 +16,16 @@ export default function AdminLayout() {
   if (q.isPending) return <><SEO title="Checking Access — Geotech Admin" noindex /><p role="status" className="p-10">Checking access…</p></>
   if (q.isError || !q.data) return <Navigate to="/admin/login" replace/>
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6">
+    <div className="container-page py-6">
       <SEO title="Geotech Admin Dashboard" noindex />
-      <nav aria-label="Admin" className="flex flex-wrap items-center gap-5 border-b border-line pb-3">
-      <Link to="/" className="font-display font-bold">Geotech admin</Link>
-      {[['/admin', 'Inquiries'], ['/admin/conversations', 'Conversations'], ['/admin/services', 'Services & pricing'], ['/admin/content/company_profile', 'Company profile'], ['/admin/content/projects', 'Projects'], ['/admin/content/testimonials', 'Testimonials'], ['/admin/content/blog_posts', 'Blog']].map(([to, l]) => <NavLink key={to} to={to} end className={({ isActive }) => isActive ? 'font-semibold text-accent' : 'text-muted'}>{l}</NavLink>)}
-      <button className="ml-auto cursor-pointer underline" onClick={async () => {
+      <nav aria-label="Admin" className="flex items-center gap-1 overflow-x-auto border-b border-line pb-3 [scrollbar-width:thin]">
+      <Link to="/" className="mr-3 shrink-0 font-display font-bold">Geotech admin</Link>
+      {[['/admin', 'Inquiries'], ['/admin/conversations', 'Conversations'], ['/admin/services', 'Services & pricing'], ['/admin/content/company_profile', 'Company profile'], ['/admin/content/projects', 'Projects'], ['/admin/content/testimonials', 'Testimonials'], ['/admin/content/blog_posts', 'Blog']].map(([to, l]) => <NavLink key={to} to={to} end className={({ isActive }) => `shrink-0 whitespace-nowrap rounded-md px-3 py-2 text-sm ${isActive ? 'bg-accent-soft font-semibold text-accent' : 'text-muted hover:bg-band hover:text-ink'}`}>{l}</NavLink>)}
+      <button className="btn btn-ghost btn-sm ml-auto shrink-0" onClick={async () => {
         setSignOutError('')
         try { await adminService.signOut(); qc.clear(); nav('/admin/login') }
         catch { setSignOutError('Could not sign out. Please try again.') }
       }}>Sign out</button></nav>
-    {signOutError && <p role="alert" className="mt-3 text-red-600 dark:text-red-400">{signOutError}</p>}
+    {signOutError && <p role="alert" className="mt-3 text-danger">{signOutError}</p>}
     <Outlet/></div>)
 }

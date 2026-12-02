@@ -8,6 +8,20 @@ describe('content row validation against the content tables', () => {
     })
   })
 
+  it('allows projects without a repository and validates GitHub repository URLs', () => {
+    expect(validateContentRow('projects', {
+      title: 'Case study', slug: 'case-study', summary: 'A short summary', repository_url: '',
+    })).toMatchObject({ repository_url: null })
+    expect(validateContentRow('projects', {
+      title: 'Case study', slug: 'case-study', summary: 'A short summary',
+      repository_url: 'https://github.com/Geotech-ally/geotech',
+    }).repository_url).toBe('https://github.com/Geotech-ally/geotech')
+    expect(() => validateContentRow('projects', {
+      title: 'Case study', slug: 'case-study', summary: 'A short summary',
+      repository_url: 'javascript:alert(1)',
+    })).toThrow(/required fields/i)
+  })
+
   it('requires a unique-key slug value and the non-null fields for each content kind', () => {
     expect(() => validateContentRow('projects', { title: 'Case study', summary: 'Missing slug' })).toThrow(/required fields/i)
     expect(() => validateContentRow('testimonials', { author: 'Example', quote: '' })).toThrow(/required fields/i)
