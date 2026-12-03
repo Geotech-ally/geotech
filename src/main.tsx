@@ -21,6 +21,9 @@ import { InsightsList, InsightPost } from './pages/Insights'
 const ClientConversation = lazy(() => import('./pages/ClientConversation'))
 const ContentEditor = lazy(() => import('./pages/admin/ContentEditor'))
 import NotFound from './pages/NotFound'
+import '@fontsource-variable/bricolage-grotesque/opsz.css'
+import '@fontsource-variable/source-sans-3/wght.css'
+import '@fontsource-variable/jetbrains-mono/wght.css'
 import './index.css'
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode><QueryClientProvider client={new QueryClient()}><BrowserRouter><Suspense fallback={<p role="status" className="p-10 text-muted">Loading…</p>}><Routes>

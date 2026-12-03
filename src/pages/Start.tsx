@@ -39,7 +39,7 @@ export default function Start() {
     <div role="status" className="container-page section"><div className="card mx-auto max-w-xl p-8 text-center">
       <CheckCircle2 size={44} className="mx-auto text-ok" aria-hidden="true" />
       <h1 className="mt-4 text-3xl font-bold">Inquiry sent</h1>
-      <p className="mt-3 text-muted">Thanks. I'll review your project and reply by email within two working days.</p>
+      <p className="mt-3 text-muted">Thanks. We'll review your project and reply by email within two working days.</p>
       {m.data && <p className="mt-5">Follow the conversation, add files and reply here: <Link className="font-semibold text-accent underline underline-offset-4" to={`/c/${m.data}`}>open your conversation page</Link>. Bookmark it; the link is private to you.</p>}
       <Link to="/" className="btn btn-secondary mt-6">Back to home</Link>
     </div></div>)

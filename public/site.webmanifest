@@ -4,8 +4,8 @@
   "description": "Full-stack development and cybersecurity services with clear pricing.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0b0d17",
-  "theme_color": "#12131c",
+  "background_color": "#ffffff",
+  "theme_color": "#0b2a1a",
   "icons": [
     {
       "src": "/favicon-16x16.png",

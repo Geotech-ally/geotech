@@ -172,7 +172,7 @@ export default function AdminServices() {
 
       {q.isPending && <p role="status" className="mt-4">Loading services…</p>}
       {q.isError && <p role="alert" className="mt-4 text-danger">{q.error instanceof Error ? q.error.message : 'Could not load services.'}</p>}
-      {save.isSuccess && <p role="status" className="mt-3 text-green-700 dark:text-green-400">Service saved.</p>}
+      {save.isSuccess && <p role="status" className="mt-3 text-ok">Service saved.</p>}
       {remove.isError && <p role="alert" className="mt-3 text-danger">{remove.error instanceof Error ? remove.error.message : 'Could not delete service.'}</p>}
 
       {!q.isPending && !q.isError && rows.length === 0 && <p className="mt-4 text-muted">No services found. Create one to publish it.</p>}
@@ -191,7 +191,7 @@ export default function AdminServices() {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-lg font-bold">{s.name}</h2>
-                  <span className={`rounded px-2 py-0.5 text-xs font-semibold ${s.is_active ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300' : 'bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-200'}`}>{s.is_active ? 'Active' : 'Inactive'}</span>
+                  <span className={`rounded px-2 py-0.5 text-xs font-semibold ${s.is_active ? 'bg-ok-soft text-ok' : 'bg-band text-muted'}`}>{s.is_active ? 'Active' : 'Inactive'}</span>
                   {s.is_featured && <span className="rounded bg-accent/20 px-2 py-0.5 text-xs font-semibold text-accent">Featured</span>}
                   <span className="text-xs text-muted">Order {s.display_order ?? i}</span>
                 </div>

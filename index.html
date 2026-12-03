@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="theme-color" content="#12131c" />
+    <meta name="theme-color" content="#0b2a1a" />
     <meta name="color-scheme" content="light dark" />
 
     <title>Geotech — Secure web software for businesses</title>
@@ -117,14 +117,12 @@
         ]
       }
     </script>
-
-    <!-- Typography & Font Preconnects -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Source+Sans+3:wght@400;600&display=swap"
-      rel="stylesheet"
-    />
+    <!-- Fonts are self-hosted via @fontsource-variable (imported in src/main.tsx): no third-party request. -->
+    <!-- Apply the system color scheme before first paint to avoid a theme flash. -->
+    <script>
+      var colorScheme = window.matchMedia?.('(prefers-color-scheme: dark)');
+      document.documentElement.classList.toggle('dark', colorScheme?.matches ?? false);
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -99,7 +99,7 @@ export default function Inquiries() {
         </div>
 
         {q.isError && (
-          <div role="alert" className="mt-4 rounded border border-red-200 bg-red-50 p-3 text-danger dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
+          <div role="alert" className="mt-4 rounded border border-danger/40 bg-danger-soft p-3 text-danger">
             <p>{q.error instanceof Error ? q.error.message : 'Could not load inquiries.'}</p>
             <button className="mt-2 cursor-pointer underline" onClick={() => q.refetch()}>Try again</button>
           </div>

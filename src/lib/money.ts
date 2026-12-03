@@ -23,3 +23,15 @@ export function formatPrice(s: Pick<Service,'starting_price'|'pricing_type'|'cur
   const cur = s.currency === 'KES' ? 'KSh' : s.currency
   return { starting_from:`Starting from ${cur} ${amt}`, fixed:`${cur} ${amt}`, hourly:`${cur} ${amt}/hour` }[s.pricing_type]
 }
+
+/** Lowest published entry price, for display like "KSh 35,000". Null unless every priced service shares one currency, so we never compare across currencies. */
+export function lowestEntryPrice(list: Pick<Service,'starting_price'|'pricing_type'|'currency'>[]): string | null {
+  const priced = list.filter(
+    (s): s is Pick<Service, 'starting_price' | 'pricing_type' | 'currency'> & { starting_price: number } =>
+      s.starting_price != null && s.starting_price > 0 && (s.pricing_type === 'starting_from' || s.pricing_type === 'fixed')
+  )
+  if (!priced.length || new Set(priced.map(s => s.currency)).size > 1) return null
+  const min = Math.min(...priced.map(s => s.starting_price))
+  const cur = priced[0].currency === 'KES' ? 'KSh' : priced[0].currency
+  return `${cur} ${new Intl.NumberFormat('en-KE', { maximumFractionDigits: 0 }).format(min)}`
+}

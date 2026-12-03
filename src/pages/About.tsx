@@ -15,7 +15,7 @@ export default function About() {
   const t = useQuery({ queryKey: ['testimonials'], queryFn: contentService.testimonials })
   const p = useQuery({ queryKey: ['company-profile'], queryFn: contentService.companyProfile })
   const profile = p.data
-  const companyName = profile?.company_name || 'Nexyvon Technologies'
+  const companyName = profile?.company_name || 'Geotech'
   const intro = toSafeParagraphs(profile?.introduction), background = toSafeParagraphs(profile?.background)
   const mission = toSafeParagraphs(profile?.mission), vision = toSafeParagraphs(profile?.vision)
   const values = clean(profile?.core_values), objectives = clean(profile?.objectives), capabilities = clean(profile?.capabilities)
@@ -24,7 +24,7 @@ export default function About() {
   const email = str(c.email), professionalEmail = str(c.professional_email), phone = str(c.phone), address = str(c.address), website = str(c.website)
 
   return (<>
-    <SEO title={`About ${companyName} — Geotech`} description={profile?.introduction || ROUTE_METADATA.about.description} canonical={ROUTE_METADATA.about.canonicalPath}
+    <SEO title={companyName === 'Geotech' ? 'About Geotech' : `About ${companyName} — Geotech`} description={profile?.introduction || ROUTE_METADATA.about.description} canonical={ROUTE_METADATA.about.canonicalPath}
       keywords={ROUTE_METADATA.about.keywords} schema={getOrganizationSchema()} breadcrumbs={[{ name: 'Home', path: '/' }, { name: 'About', path: '/about' }]} />
 
     <header className="border-b border-line bg-band"><div className={`container-page grid items-center gap-10 py-12 lg:py-16 ${profile?.hero_image_url ? 'lg:grid-cols-2' : ''}`}>

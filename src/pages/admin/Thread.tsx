@@ -101,7 +101,7 @@ export default function Thread({ i }: { i: Inquiry }) {
           <li key={m.id} className={`rounded p-2 ${m.sender_type === 'admin' ? 'bg-band' : 'border border-line'}`}>
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs text-muted">{m.sender_type} · {new Date(m.created_at).toLocaleString()}</span>
-              {m.sender_type === 'client' && !m.read_at && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">Unread</span>}
+              {m.sender_type === 'client' && !m.read_at && <span className="rounded bg-warn-soft px-1.5 py-0.5 text-xs font-semibold text-warn">Unread</span>}
             </div>
             <p className="whitespace-pre-wrap">{m.message}</p>
             {m.attachment_path && <AttachmentLink path={m.attachment_path} />}

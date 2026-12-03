@@ -47,7 +47,7 @@ export default function Conversations() {
 
         {q.isPending && <p role="status" className="mt-4 text-muted">Loading conversations…</p>}
         {q.isError && (
-          <div role="alert" className="mt-4 rounded border border-red-200 bg-red-50 p-3 text-danger dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
+          <div role="alert" className="mt-4 rounded border border-danger/40 bg-danger-soft p-3 text-danger">
             <p>{q.error instanceof Error ? q.error.message : 'Could not load conversations.'}</p>
             <button className="mt-2 cursor-pointer underline" onClick={() => q.refetch()}>Try again</button>
           </div>
@@ -66,7 +66,7 @@ export default function Conversations() {
                   <span className="font-semibold">{c.client_name || c.client_email}</span>
                   <StatusBadge status={c.status} />
                   {Number(c.unread_count) > 0 && (
-                    <span className="rounded bg-amber-500 px-1.5 py-0.5 text-[11px] font-bold text-white" aria-label={`${c.unread_count} unread messages`}>
+                    <span className="rounded bg-warn-soft px-1.5 py-0.5 text-xs font-bold text-warn" aria-label={`${c.unread_count} unread messages`}>
                       {c.unread_count} unread
                     </span>
                   )}
@@ -87,7 +87,7 @@ export default function Conversations() {
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-xl font-bold">{cur.client_name}</h2>
               <StatusBadge status={cur.status} />
-              {Number(cur.unread_count) > 0 && <span className="rounded bg-amber-500 px-1.5 py-0.5 text-[11px] font-bold text-white">{cur.unread_count} unread</span>}
+              {Number(cur.unread_count) > 0 && <span className="rounded bg-warn-soft px-1.5 py-0.5 text-xs font-bold text-warn">{cur.unread_count} unread</span>}
             </div>
             <p className="mt-1 text-sm text-muted">{cur.client_email} · Inquiry {cur.inquiry_status} · Latest {new Date(cur.latest_message_at).toLocaleString()}</p>
             <p className="mt-1 text-sm text-muted">Subject: {cur.subject}</p>

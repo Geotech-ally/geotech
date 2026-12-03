@@ -281,7 +281,7 @@ describe('SEO: Open Graph, Twitter/X, and social sharing asset specifications', 
     const json = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'))
     expect(json.name).toBe('Geotech — Secure web software for businesses')
     expect(json.short_name).toBe('Geotech')
-    expect(json.theme_color).toBe('#12131c')
+    expect(json.theme_color).toBe('#0b2a1a')
     expect(json.icons.length).toBeGreaterThanOrEqual(4)
   })
 })

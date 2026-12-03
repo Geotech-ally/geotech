@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Moon, Sun, MessageCircle, Menu, X, Mail, Phone, MapPin, Linkedin, Github, Facebook, Instagram } from 'lucide-react'
+import { MessageCircle, Menu, X, Mail, Phone, MapPin, Linkedin, Github, Facebook, Instagram } from 'lucide-react'
 import { servicesService } from '../services/servicesService'
 import { contentService } from '../services/contentService'
 
@@ -21,14 +21,16 @@ function Brand({ light = false }: { light?: boolean }) {
 }
 
 export default function Layout() {
-  const [dark, setDark] = useState(() => {
-    const s = localStorage.getItem('theme')
-    return s ? s === 'dark' : window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
-  })
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
   const menuBtn = useRef<HTMLButtonElement>(null)
-  useEffect(() => { document.documentElement.classList.toggle('dark', dark); localStorage.setItem('theme', dark ? 'dark' : 'light') }, [dark])
+  useEffect(() => {
+    const colorScheme = window.matchMedia('(prefers-color-scheme: dark)')
+    const syncColorScheme = () => document.documentElement.classList.toggle('dark', colorScheme.matches)
+    syncColorScheme()
+    colorScheme.addEventListener('change', syncColorScheme)
+    return () => colorScheme.removeEventListener('change', syncColorScheme)
+  }, [])
   useEffect(() => { setOpen(false) }, [pathname])
   useEffect(() => {
     if (!open) return
@@ -54,9 +56,6 @@ export default function Layout() {
           {links.map(([to, l]) => <li key={to}><NavLink to={to} end={to === '/'} className={navCls}>{l}</NavLink></li>)}
         </ul>
         <div className="ml-auto flex items-center gap-2 lg:ml-0">
-          <button onClick={() => setDark(d => !d)} aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} className="btn btn-ghost h-11 w-11 !min-h-0 !p-0">
-            {dark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
-          </button>
           <Link to="/start" className="btn btn-primary btn-sm hidden sm:inline-flex">Start a Project</Link>
           <button ref={menuBtn} onClick={() => setOpen(o => !o)} aria-expanded={open} aria-controls="mobile-menu" aria-label={open ? 'Close menu' : 'Open menu'} className="btn btn-ghost h-11 w-11 !min-h-0 !p-0 lg:hidden">
             {open ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
@@ -75,11 +74,11 @@ export default function Layout() {
 
     <main id="main" tabIndex={-1} className="min-h-[60vh] outline-none"><Outlet /></main>
 
-    <footer className="bg-footer text-[#e6dcf5]">
+    <footer className="bg-footer text-white/85">
       <div className="container-page grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-4">
         <div className="sm:col-span-2 lg:col-span-1">
           <Brand light />
-          <p className="mt-4 max-w-xs text-sm text-[#cbbde3]">Full-stack development and cybersecurity for businesses that need software they can trust.</p>
+          <p className="mt-4 max-w-xs text-sm text-white/70">Full-stack development and cybersecurity for businesses that need software they can trust.</p>
           <Link to="/start" className="btn btn-primary btn-sm mt-5">Start a Project</Link>
         </div>
         <nav aria-label="Footer">
@@ -111,6 +110,6 @@ export default function Layout() {
           </ul>
         </div>
       </div>
-      <p className="border-t border-white/15 py-4 text-center text-xs text-[#cbbde3]">© {new Date().getFullYear()} Geotech. All rights reserved.</p>
+      <p className="border-t border-white/15 py-4 text-center text-xs text-white/70">© {new Date().getFullYear()} Geotech. All rights reserved.</p>
     </footer></>)
 }

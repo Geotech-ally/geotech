@@ -19,7 +19,7 @@ export const OG_IMAGE_HEIGHT = '630'
 export const OG_IMAGE_ALT = 'Geotech — Secure Web Applications & Cybersecurity Services'
 export const TWITTER_CARD = 'summary_large_image'
 export const DEFAULT_LOCALE = 'en_US'
-export const THEME_COLOR = '#12131c'
+export const THEME_COLOR = '#0b2a1a'
 
 export function getBaseUrl(): string {
   const envUrl = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_SITE_URL) as string | undefined
